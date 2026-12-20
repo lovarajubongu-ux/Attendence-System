@@ -1,0 +1,10 @@
+.git
+.venv
+instance
+__pycache__
+*.py[cod]
+.env
+database.json
+attendance.db
+attendance.db-*
+tests

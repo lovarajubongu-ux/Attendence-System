@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h1>Attendance Dashboard</h1>
+        <div id="live-clock"></div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+    <div class="flash {{ category }}">{{ message }}</div>
+    {% endfor %}
+    {% endwith %}
+
+    <div class="glass-panel">
+        <h3>Filter Attendance by Department and Year</h3>
+        <p>Choosing a department shows all its students across years. Use the year filter to narrow the list.</p>
+        <form method="GET" action="/dashboard" class="form-row">
+            <select name="department" aria-label="Department" onchange="this.form.elements['year'].value='all'; this.form.submit();">
+                <option value="all" {% if selected_department == "all" %}selected{% endif %}>All Departments</option>
+                {% for dept in departments %}
+                <option value="{{ dept }}" {% if selected_department == dept %}selected{% endif %}>{{ dept }}</option>
+                {% endfor %}
+            </select>
+
+            <select name="year" aria-label="Year or section" onchange="this.form.submit();">
+                <option value="all" {% if selected_year == "all" %}selected{% endif %}>All Years / Sections</option>
+                {% for yr in years %}
+                <option value="{{ yr }}" {% if selected_year == (yr|string) %}selected{% endif %}>Year {{ yr }}</option>
+                {% endfor %}
+            </select>
+
+            <button type="submit">Show Students</button>
+            <a href="/dashboard">Clear Filters</a>
+        </form>
+    </div>
+
+    <div class="grid-3">
+        
+        <div class="glass-panel" style="margin-bottom: 0;">
+            <h3>Add Subject</h3>
+            <form method="POST" class="form-row">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="add_subject_trigger" value="1">
+                <input type="text" name="new_subject_name" placeholder="Subject Name" required>
+                <button type="submit">Add Subject</button>
+            </form>
+        </div>
+
+        <div class="glass-panel" style="margin-bottom: 0;">
+            <h3>Add Department</h3>
+            <form method="POST" class="form-row">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="add_dept_trigger" value="1">
+                <input type="text" name="new_dept_name" placeholder="e.g. CIVIL, EEE" required>
+                <button type="submit">Add Dept</button>
+            </form>
+        </div>
+
+        <div class="glass-panel" style="margin-bottom: 0;">
+            <h3>Add Academic Year</h3>
+            <form method="POST" class="form-row">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="add_year_trigger" value="1">
+                <input type="number" name="new_year_num" placeholder="e.g. 5" min="1" max="10" required>
+                <button type="submit">Add Year</button>
+            </form>
+        </div>
+        
+    </div>
+
+    <div class="glass-panel">
+        <h3>Add Student</h3>
+        <form method="POST" class="form-row">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="add_student_trigger" value="1">
+            
+            <input type="text" name="new_student_name" placeholder="Student Name" required>
+            <input type="text" name="new_student_username" placeholder="Login Username" required>
+            <input type="password" name="new_student_password" placeholder="Initial Password (4+ characters)" minlength="4" required>
+            
+            <select name="new_student_dept">
+                {% for dept in departments %}
+                <option value="{{ dept }}">{{ dept }}</option>
+                {% endfor %}
+            </select>
+
+            <select name="new_student_year">
+                {% for yr in years %}
+                <option value="{{ yr }}">Year {{ yr }}</option>
+                {% endfor %}
+            </select>
+
+            <button type="submit">Register</button>
+        </form>
+    </div>
+
+    {% if year_groups %}
+    {% for year_label, students in year_groups.items()|sort %}
+    <h2 class="year-title">{{ year_label }}</h2>
+    <div class="glass-panel">
+        <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="bulk_attendance_trigger" value="1">
+
+            <div style="margin-bottom: 15px;">
+                <label>Select Subject:</label>
+                <select name="subject_id" required>
+                    {% for sub in subjects %}
+                    <option value="{{ sub.subject_id }}">{{ sub.subject_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Dept</th>
+                        <th>Year</th>
+                        <th>Attendance by subject</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in students %}
+                    <tr>
+                        <td>
+                            <strong>{{ s.student_name }}</strong>
+                            <input type="hidden" name="student_ids" value="{{ s.student_id }}">
+                        </td>
+                        <td>{{ s.department }}</td>
+                        <td>{{ s.year }}</td>
+                        <td>
+                            <div class="subject-percentages">
+                                {% for item in s.subject_percentages %}
+                                <span>{{ item.name }}: {{ item.percent|int }}%</span>
+                                {% endfor %}
+                                <strong>Overall: {{ s.overall_percent|int }}%</strong>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="radio-group">
+                                <label class="radio-present">
+                                    <input type="radio" name="status_{{ s.student_id }}" value="Present" checked> P
+                                </label>
+                                <label class="radio-absent">
+                                    <input type="radio" name="status_{{ s.student_id }}" value="Absent"> A
+                                </label>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div style="text-align:right; margin-top:20px;">
+                <button type="submit">Submit {{ year_label }}</button>
+            </div>
+        </form>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="glass-panel">
+        <p>No students match the selected department and year.</p>
+    </div>
+    {% endif %}
+
+    <div class="glass-panel">
+        <h3>Change Your Password</h3>
+        <form method="POST" action="/change-password" class="form-row">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="password" name="current_password" placeholder="Current Password" required>
+            <input type="password" name="new_password" placeholder="New Password (4+ characters)" minlength="4" required>
+            <input type="password" name="confirm_password" placeholder="Confirm New Password" minlength="4" required>
+            <button type="submit">Change Password</button>
+        </form>
+    </div>
+
+    <form method="POST" action="{{ url_for('logout') }}" style="text-align:center; margin-top:30px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="logout-button" type="submit">Logout</button>
+    </form>
+
+</div>
+
+<script>
+function updateClock() {
+    const now = new Date();
+    document.getElementById("live-clock").innerText = now.toLocaleDateString() + " | " + now.toLocaleTimeString();
+}
+setInterval(updateClock, 1000);
+updateClock();
+</script>
+
+</body>
+</html>
